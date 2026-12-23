@@ -350,8 +350,20 @@ export default `
         bindEpubAnnotationTouches();
         reactNativeWebview.postMessage(JSON.stringify({
           type: 'onRendered',
-          section: section,
-          currentSection: book.navigation.get(section.href),
+          // The epub.js section has circular references and cannot be serialized.
+          section: {
+            index: section.index,
+            idref: section.idref,
+            href: section.href,
+            url: section.url,
+            canonical: section.canonical,
+            linear: section.linear,
+            properties: section.properties,
+            cfiBase: section.cfiBase,
+          },
+          currentSection: flatten(book.navigation.toc).find(function (chapter) {
+            return book.canonical(chapter.href).includes(section.href);
+          }),
         }));
       });
 
