@@ -2677,7 +2677,7 @@ export default `
                       ? this.scrollBy(this.layout.delta, 0, !0)
                       : (t = this.views.last().section.next())
                     : this.container.scrollLeft + -1 * this.layout.delta >
-                        -1 * this.container.scrollWidth
+                        -1 * this.container.scrollWidth + 1
                       ? this.scrollBy(this.layout.delta, 0, !0)
                       : (t = this.views.last().section.next());
               else if (this.isPaginated && "vertical" === this.settings.axis) {
@@ -2692,7 +2692,7 @@ export default `
                 this.container.scrollLeft +
                   this.container.offsetWidth +
                   this.layout.delta <=
-                this.container.scrollWidth
+                this.container.scrollWidth + 1
                   ? this.scrollBy(this.layout.delta, 0, !0)
                   : (t = this.views.last().section.next());
             if (t) {
@@ -2897,9 +2897,9 @@ export default `
                 (n += a);
               let d = this.mapping.page(t.contents, t.section.cfiBase, s, o),
                 f = this.layout.count(u).pages,
-                p = Math.floor(s / this.layout.pageWidth),
+                p = Math.floor((s + 1) / this.layout.pageWidth),
                 g = [],
-                m = Math.floor(o / this.layout.pageWidth);
+                m = Math.floor((o + 1) / this.layout.pageWidth);
               if (
                 (p < 0 && ((p = 0), (m += 1)),
                 "rtl" === this.settings.direction)
@@ -2941,12 +2941,28 @@ export default `
             (t = i[s]), !0 === this.isVisible(t, 0, 0, e) && r.push(t);
           return r;
         }
+        // Screens with a fractional pixel ratio round scrollLeft, so whole-page
+        // turns must land on a page boundary or the error adds up on every turn.
+        snapToPage(t, e) {
+          let i = this.layout && this.layout.delta;
+          return this.isPaginated &&
+            "horizontal" === this.settings.axis &&
+            "pre-paginated" !== this.layout.name &&
+            i &&
+            e % i == 0
+            ? Math.round(t / i) * i
+            : t;
+        }
         scrollBy(t, e, i) {
           let n = "rtl" === this.settings.direction ? -1 : 1;
           i && (this.ignore = !0),
             this.settings.fullsize
               ? window.scrollBy(t * n, e * n)
-              : (t && (this.container.scrollLeft += t * n),
+              : (t &&
+                  (this.container.scrollLeft = this.snapToPage(
+                    this.container.scrollLeft + t * n,
+                    t,
+                  )),
                 e && (this.container.scrollTop += e)),
             (this.scrolled = !0);
         }
