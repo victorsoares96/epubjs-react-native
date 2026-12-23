@@ -892,6 +892,10 @@ function ReaderProvider({ children }: { children: React.ReactNode }) {
 
             try {
               if (!item.document) {
+                item.document = getSectionDocument(item);
+              }
+
+              if (!item.document) {
                 return [];
               }
 
