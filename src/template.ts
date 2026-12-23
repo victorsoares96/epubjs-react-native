@@ -298,6 +298,8 @@ export default `
                 var startX = 0;
                 var startY = 0;
                 el.addEventListener('touchstart', function (ev) {
+                  // Touches on the text reach the annotation as mouse events.
+                  if (!ev.changedTouches) return;
                   startX = ev.changedTouches[0].clientX;
                   startY = ev.changedTouches[0].clientY;
                 }, { passive: true });
