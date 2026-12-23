@@ -85,12 +85,32 @@ export default `
         return [].concat.apply([], chapters.map((chapter) => [].concat.apply([chapter], flatten(chapter.subitems))));
       }
 
+      // Generating locations unloads every section, including the one on screen,
+      // so fall back to the document rendered by the view.
+      function getSectionDocument(section) {
+        if (section.document) return section.document;
+
+        let sectionDocument = null;
+        const views = rendition.views();
+        if (views && views.forEach) {
+          views.forEach(function (view) {
+            if (view && view.section && view.section.index === section.index && view.contents) {
+              sectionDocument = view.contents.document;
+            }
+          });
+        }
+        return sectionDocument;
+      }
+
       function getCfiFromHref(book, href) {
         const [_, id] = href.split('#')
         let section = book.spine.get(href.split('/')[1]) || book.spine.get(href) || book.spine.get(href.split('/').slice(1).join('/'))
 
-        const el = (id ? section.document.getElementById(id) : section.document.body)
-        return section.cfiFromElement(el)
+        const sectionDocument = section && getSectionDocument(section)
+        if (!sectionDocument) return null
+
+        const el = (id ? sectionDocument.getElementById(id) : sectionDocument.body)
+        return el ? section.cfiFromElement(el) : null
       }
 
       function getChapter(location) {
@@ -101,7 +121,10 @@ export default `
                   return book.canonical(chapter.href).includes(locationHref)
               }, null)
               .reduce((result, chapter) => {
-                  const locationAfterChapter = ePub.CFI.prototype.compare(location.start.cfi, getCfiFromHref(book, chapter.href)) > 0
+                  const chapterCfi = getCfiFromHref(book, chapter.href)
+                  if (!chapterCfi) return result
+
+                  const locationAfterChapter = ePub.CFI.prototype.compare(location.start.cfi, chapterCfi) > 0
                   return locationAfterChapter ? chapter : result
               }, null);
 
