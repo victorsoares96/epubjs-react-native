@@ -2871,7 +2871,7 @@ export default `
           );
         }
         paginatedLocation() {
-          let t = this.visible(),
+          let t = this.visible().filter((t) => this.isVisible(t, -1, -1)),
             e = this.container.getBoundingClientRect(),
             i = 0,
             n = 0;
