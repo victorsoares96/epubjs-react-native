@@ -318,8 +318,21 @@ export default `
                 if (!el || el.getAttribute('data-rn-touch-bound') === '1') return;
                 el.setAttribute('data-rn-touch-bound', '1');
                 el.style.pointerEvents = 'auto';
+                var startX = 0;
+                var startY = 0;
+                el.addEventListener('touchstart', function (ev) {
+                  // Touches on the text reach the annotation as mouse events.
+                  if (!ev.changedTouches) return;
+                  startX = ev.changedTouches[0].clientX;
+                  startY = ev.changedTouches[0].clientY;
+                }, { passive: true });
                 el.addEventListener('touchend', function (ev) {
                   ev.stopPropagation();
+                  var touch = ev.changedTouches[0];
+                  // A swipe that starts on the annotation is not a press.
+                  if (Math.abs(touch.clientX - startX) > 10 || Math.abs(touch.clientY - startY) > 10) return;
+                  // The browser would send its own click after this one.
+                  if (ev.cancelable) ev.preventDefault();
                   if (typeof el.click === 'function') {
                     el.click();
                     return;
