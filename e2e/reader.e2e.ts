@@ -113,6 +113,68 @@ describe('a book that cannot be opened', () => {
   });
 });
 
+describe('initialLocation', () => {
+  it.each(['chapter-3.xhtml', 'epubcfi(/6/6!/4/8/1:0)'])(
+    'opens at %s without showing the start',
+    async (initialLocation) => {
+      const book = save('book.epub', await createEpub());
+      const reader = await openReader(browser, folder, {
+        book,
+        initialLocation,
+      });
+
+      const ready = await reader.waitForMessage('onReady');
+      await reader.waitForMessage('onLocationsReady');
+
+      expect(ready.currentLocation.start.href).toBe('chapter-3.xhtml');
+      const changes = await reader.messages('onLocationChange');
+      expect(
+        changes.map((change) => change.currentLocation.start.href)
+      ).toEqual(['chapter-3.xhtml']);
+      expect(await reader.messages('onBeginning')).toEqual([]);
+      expect(reader.errors).toEqual([]);
+    }
+  );
+
+  it.each([
+    ['is not in the book', 'chapter-99.xhtml'],
+    ['is a missing file', 'chapter-3.xhtml'],
+  ])('opens at the start when the location %s', async (_, initialLocation) => {
+    const book = save(
+      'book.epub',
+      await createEpub({ omit: ['OPS/chapter-3.xhtml'] })
+    );
+    const reader = await openReader(browser, folder, { book, initialLocation });
+
+    const ready = await reader.waitForMessage('onReady');
+    expect(ready.currentLocation.start.href).toBe('chapter-1.xhtml');
+    expect(await reader.messages('onDisplayError')).toEqual([]);
+  });
+});
+
+describe('locations', () => {
+  it('are generated in a book with a single short chapter', async () => {
+    const book = save('book.epub', await createEpub({ chapters: 1 }));
+    const reader = await openReader(browser, folder, { book });
+
+    const ready = await reader.waitForMessage('onLocationsReady');
+    expect(ready.currentLocation.start.cfi).toBeTruthy();
+    expect(reader.errors).toEqual([]);
+  });
+
+  it('do not wait long after each chapter', async () => {
+    const book = save('book.epub', await createEpub({ chapters: 40 }));
+    const reader = await openReader(browser, folder, { book });
+
+    await reader.waitForMessage('onReady');
+    const start = Date.now();
+    await reader.waitForMessage('onLocationsReady');
+
+    // The default of epub.js takes at least 4 seconds here.
+    expect(Date.now() - start).toBeLessThan(3000);
+  });
+});
+
 describe('initialLocations', () => {
   it.each([
     ['the string sent by onLocationsReady', (saved: string) => saved],
