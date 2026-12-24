@@ -15,6 +15,7 @@ export function useInjectWebViewVariables() {
       theme,
       enableSelection,
       locations,
+      initialLocation,
       allowScriptedContent,
       allowPopups,
       manager,
@@ -31,6 +32,7 @@ export function useInjectWebViewVariables() {
       theme: Theme;
       enableSelection: boolean;
       locations?: ePubCfi[] | string;
+      initialLocation?: string;
       allowScriptedContent?: boolean;
       allowPopups?: boolean;
       manager: Manager;
@@ -62,6 +64,10 @@ export function useInjectWebViewVariables() {
           /const initialLocations = window.locations;/,
           () =>
             `const initialLocations = ${toScriptValue(parseLocations(locations))};`
+        )
+        .replace(
+          /const initialLocation = window.initial_location;/,
+          () => `const initialLocation = ${toScriptValue(initialLocation)};`
         )
         .replace(
           /const enableSelection = window.enable_selection;/,

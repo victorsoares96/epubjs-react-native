@@ -19,11 +19,14 @@ import { shouldUseIosSelectionOverlay } from './utils/shouldUseIosSelectionOverl
 export type ViewProps = Omit<ReaderProps, 'src' | 'fileSystem'> & {
   templateUri: string;
   allowedUris: string;
+  /** The location that the page already opens at. */
+  openedLocation?: string;
 };
 
 export function View({
   templateUri,
   allowedUris,
+  openedLocation,
   onStarted = () => {},
   onReady = () => {},
   onDisplayError = () => {},
@@ -199,7 +202,8 @@ export function View({
         setInitialAnnotations(initialAnnotations);
       }
 
-      if (initialLocation) {
+      // It can change while the book is opening.
+      if (initialLocation && initialLocation !== openedLocation) {
         goToLocation(initialLocation);
       }
 

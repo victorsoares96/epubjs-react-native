@@ -19,7 +19,7 @@ import { isFsUri } from './utils/isFsUri';
 import jszip from './jszip';
 import epubjs from './epubjs';
 
-type Template = { src: string; content: string };
+type Template = { src: string; initialLocation?: string; content: string };
 
 export function Reader({
   src,
@@ -60,6 +60,7 @@ export function Reader({
   const [savedTemplate, setSavedTemplate] = useState<{
     uri: string;
     src: string;
+    initialLocation?: string;
   } | null>(null);
   const [allowedUris, setAllowedUris] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -121,6 +122,7 @@ export function Reader({
           if (sourceType === SourceType.BASE64) {
             setTemplate({
               src,
+              initialLocation: rest.initialLocation,
               content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
@@ -128,6 +130,7 @@ export function Reader({
                 book: src,
                 theme: defaultTheme,
                 locations: initialLocations,
+                initialLocation: rest.initialLocation,
                 enableSelection,
                 allowScriptedContent,
                 allowPopups,
@@ -144,6 +147,7 @@ export function Reader({
           } else {
             setTemplate({
               src,
+              initialLocation: rest.initialLocation,
               content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
@@ -151,6 +155,7 @@ export function Reader({
                 book: src,
                 theme: defaultTheme,
                 locations: initialLocations,
+                initialLocation: rest.initialLocation,
                 enableSelection,
                 allowScriptedContent,
                 allowPopups,
@@ -177,6 +182,7 @@ export function Reader({
           if (sourceType === SourceType.OPF || sourceType === SourceType.EPUB) {
             setTemplate({
               src,
+              initialLocation: rest.initialLocation,
               content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
@@ -184,6 +190,7 @@ export function Reader({
                 book: src,
                 theme: defaultTheme,
                 locations: initialLocations,
+                initialLocation: rest.initialLocation,
                 enableSelection,
                 allowScriptedContent,
                 allowPopups,
@@ -206,6 +213,7 @@ export function Reader({
 
             setTemplate({
               src,
+              initialLocation: rest.initialLocation,
               content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
@@ -213,6 +221,7 @@ export function Reader({
                 book: bookFileUri,
                 theme: defaultTheme,
                 locations: initialLocations,
+                initialLocation: rest.initialLocation,
                 enableSelection,
                 allowScriptedContent,
                 allowPopups,
@@ -254,15 +263,12 @@ export function Reader({
   ]);
 
   useEffect(() => {
-    const saveTemplateFileToDoc = async ({
-      src: bookSrc,
-      content,
-    }: Template) => {
+    const saveTemplateFileToDoc = async ({ content, ...saved }: Template) => {
       const fileUri = `${documentDirectory}/index.html`;
 
       try {
         await writeAsStringRef.current(fileUri, content);
-        setSavedTemplate({ uri: fileUri, src: bookSrc });
+        setSavedTemplate({ uri: fileUri, ...saved });
       } catch (error) {
         handleLoadError(new Error('failed to write index.html file'));
       }
@@ -288,6 +294,7 @@ export function Reader({
   return (
     <View
       templateUri={savedTemplate.uri}
+      openedLocation={savedTemplate.initialLocation}
       allowedUris={allowedUris}
       width={width}
       height={height}

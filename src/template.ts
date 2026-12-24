@@ -53,7 +53,9 @@ export default `
       const file = window.book;
       const theme = window.theme;
       const initialLocations = window.locations;
+      const initialLocation = window.initial_location;
       const enableSelection = window.enable_selection;
+      let isTryingInitialLocation = false;
 
       if (!file) {
         alert('Failed load book');
@@ -93,7 +95,9 @@ export default `
 
       // book.ready never settles when the book cannot be opened.
       book.on('openFailed', reportDisplayError);
-      rendition.on('displayerror', reportDisplayError);
+      rendition.on('displayerror', function (error) {
+        if (!isTryingInitialLocation) reportDisplayError(error);
+      });
 
       function flatten(chapters) {
         return [].concat.apply([], chapters.map((chapter) => [].concat.apply([chapter], flatten(chapter.subitems))));
@@ -195,27 +199,45 @@ export default `
         });
       }
 
+      // The event only goes out after the book is displayed, so there is a location.
+      function sendLocationsReady() {
+        const current = rendition.currentLocation();
+        const currentLocation = current && current.start ? current : rendition.location;
+
+        reactNativeWebview.postMessage(JSON.stringify({
+          type: "onLocationsReady",
+          epubKey: book.key(),
+          locations: book.locations.save(),
+          totalLocations: book.locations.total,
+          currentLocation: currentLocation,
+          progress: book.locations.percentageFromCfi(currentLocation.start.cfi),
+        }));
+      }
+
+      function displayBook() {
+        if (!initialLocation) return rendition.display();
+
+        // A saved location may not exist anymore. In that case, open the start.
+        isTryingInitialLocation = true;
+        return new Promise(function (resolve, reject) {
+          rendition.once('displayerror', reject);
+          rendition.display(initialLocation).then(resolve, reject);
+        }).then(function () {
+          isTryingInitialLocation = false;
+        }, function () {
+          isTryingInitialLocation = false;
+          return rendition.display();
+        });
+      }
+
       book.ready
         .then(function () {
           if (initialLocations) {
             return book.locations.load(initialLocations);
           }
-
-          book.locations.generate(1600).then(function () {
-            reactNativeWebview.postMessage(JSON.stringify({
-              type: "onLocationsReady",
-              epubKey: book.key(),
-              locations: book.locations.save(),
-              totalLocations: book.locations.total,
-              currentLocation: rendition.currentLocation(),
-              progress: book.locations.percentageFromCfi(rendition.currentLocation().start.cfi),
-            }));
-          });
         })
         .then(function () {
-          var displayed = rendition.display();
-
-          displayed.then(function () {
+          displayBook().then(function () {
             var currentLocation = rendition.currentLocation();
 
             reactNativeWebview.postMessage(JSON.stringify({
@@ -226,15 +248,14 @@ export default `
             }));
 
             if (initialLocations) {
-              reactNativeWebview.postMessage(JSON.stringify({
-                type: "onLocationsReady",
-                epubKey: book.key(),
-                locations: book.locations.save(),
-                totalLocations: book.locations.total,
-                currentLocation: currentLocation,
-                progress: book.locations.percentageFromCfi(currentLocation.start.cfi),
-              }));
+              sendLocationsReady();
+              return;
             }
+
+            // epub.js waits this many milliseconds after each chapter. Its default
+            // of 100 takes most of the time, and 10 still keeps the page responsive.
+            book.locations.pause = 10;
+            book.locations.generate(1600).then(sendLocationsReady);
           }).catch(reportDisplayError);
 
           book
