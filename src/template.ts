@@ -81,6 +81,20 @@ export default `
      const reactNativeWebview = window.ReactNativeWebView !== undefined && window.ReactNativeWebView!== null ? window.ReactNativeWebView: window;
       reactNativeWebview.postMessage(JSON.stringify({ type: "onStarted" }));
 
+      function reportDisplayError(error) {
+        const reason = String((error && error.message) || error || 'Unknown error');
+
+        reactNativeWebview.postMessage(JSON.stringify({
+          type: "onDisplayError",
+          // The message of epub.js has the source of the book, which can be a whole base64 file.
+          reason: reason.slice(0, 300)
+        }));
+      }
+
+      // book.ready never settles when the book cannot be opened.
+      book.on('openFailed', reportDisplayError);
+      rendition.on('displayerror', reportDisplayError);
+
       function flatten(chapters) {
         return [].concat.apply([], chapters.map((chapter) => [].concat.apply([chapter], flatten(chapter.subitems))));
       }
@@ -210,7 +224,18 @@ export default `
               currentLocation: currentLocation,
               progress: book.locations.percentageFromCfi(currentLocation.start.cfi),
             }));
-          });
+
+            if (initialLocations) {
+              reactNativeWebview.postMessage(JSON.stringify({
+                type: "onLocationsReady",
+                epubKey: book.key(),
+                locations: book.locations.save(),
+                totalLocations: book.locations.total,
+                currentLocation: currentLocation,
+                progress: book.locations.percentageFromCfi(currentLocation.start.cfi),
+              }));
+            }
+          }).catch(reportDisplayError);
 
           book
           .coverUrl()
@@ -259,12 +284,7 @@ export default `
             }));
           });
         })
-        .catch(function (err) {
-          reactNativeWebview.postMessage(JSON.stringify({
-          type: "onDisplayError",
-          reason: reason
-        }));
-      });
+        .catch(reportDisplayError);
 
       rendition.on('started', () => {
         rendition.themes.register({ theme: theme });

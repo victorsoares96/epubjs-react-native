@@ -11119,9 +11119,13 @@ export default `
                 this.settings.replacements ||
                 (this.archived ? "blobUrl" : "base64"),
             })),
-            this.loadNavigation(this.packaging).then(() => {
-              this.loading.navigation.resolve(this.navigation);
-            }),
+            this.loadNavigation(this.packaging)
+              .catch(() => {
+                (this.navigation = new S()), (this.pageList = new C());
+              })
+              .then(() => {
+                this.loading.navigation.resolve(this.navigation);
+              }),
             this.packaging.coverPath &&
               (this.cover = this.resolve(this.packaging.coverPath)),
             this.loading.manifest.resolve(this.packaging.manifest),

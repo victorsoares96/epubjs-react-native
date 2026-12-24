@@ -40,7 +40,7 @@
       {
         "devDependencies": [
           "**/*.test.ts?(x)",
-          "**/mocks/*.ts?(x)",
+          "**/__mocks__/*.ts?(x)",
           "jest.config.ts",
           "jest.setup.ts"
         ]

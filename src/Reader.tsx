@@ -1,4 +1,10 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Platform } from 'react-native';
 import { LoadingFile } from './utils/LoadingFile';
 import type { ReaderProps } from './types';
@@ -51,10 +57,32 @@ export function Reader({
   const [template, setTemplate] = useState<string | null>(null);
   const [templateUrl, setTemplateUrl] = useState<string | null>(null);
   const [allowedUris, setAllowedUris] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Some file systems return a new function on every render.
+  const writeAsStringRef = useRef(writeAsStringAsync);
+  writeAsStringRef.current = writeAsStringAsync;
+
+  const onDisplayErrorRef = useRef(rest.onDisplayError);
+  onDisplayErrorRef.current = rest.onDisplayError;
+
+  const handleLoadError = useCallback(
+    (error: unknown) => {
+      const reason = error instanceof Error ? error.message : String(error);
+
+      setLoadError(reason);
+      setIsLoading(false);
+      onDisplayErrorRef.current?.(reason);
+    },
+    [setIsLoading]
+  );
 
   useEffect(() => {
+    let isCurrent = true;
+
     (async () => {
       setIsLoading(true);
+      setLoadError(null);
 
       const jszipFileUri = `${documentDirectory}/jszip.min.js`;
       const epubjsFileUri = `${documentDirectory}/epub.min.js`;
@@ -78,7 +106,7 @@ export function Reader({
         const isSrcInFs = isFsUri(src);
 
         if (!sourceType) {
-          throw new Error(`Invalid source type: ${src}`);
+          throw new Error(`Invalid source type: ${src.slice(0, 300)}`);
         }
 
         if (!isExternalSource) {
@@ -192,7 +220,14 @@ export function Reader({
           }
         }
       }
-    })();
+    })().catch((error) => {
+      // The error of a previous book does not matter anymore.
+      if (isCurrent) handleLoadError(error);
+    });
+
+    return () => {
+      isCurrent = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     allowPopups,
@@ -216,33 +251,24 @@ export function Reader({
           const content = template;
 
           const fileUri = `${documentDirectory}/index.html`;
-          await writeAsStringAsync(fileUri, content);
+          await writeAsStringRef.current(fileUri, content);
           setTemplateUrl(fileUri);
         }
       } catch (error) {
-        throw new Error('Error saving index.html file:');
+        handleLoadError(new Error('failed to write index.html file'));
       }
     };
     if (template) {
       saveTemplateFileToDoc();
     }
-  }, [documentDirectory, template, writeAsStringAsync]);
+  }, [documentDirectory, handleLoadError, template]);
 
-  if (isLoading) {
+  if (isLoading || loadError || !templateUrl || !allowedUris) {
     return renderLoadingFileComponent({
       fileSize,
       downloadProgress,
       downloadSuccess,
-      downloadError,
-    });
-  }
-
-  if (!templateUrl || !allowedUris) {
-    return renderLoadingFileComponent({
-      fileSize,
-      downloadProgress,
-      downloadSuccess,
-      downloadError,
+      downloadError: downloadError || loadError,
     });
   }
   return (
