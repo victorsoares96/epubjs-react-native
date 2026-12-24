@@ -131,6 +131,34 @@ describe('Reader', () => {
     expect(screen.queryByTestId('webview')).toBeNull();
   });
 
+  it('reopens the page when the book changes', async () => {
+    const { update } = renderReader();
+    await screen.findByTestId('webview');
+
+    let finishWriting = () => {};
+    writeAsStringAsync.mockImplementation((uri: string, content: string) =>
+      uri.endsWith('index.html') && content.includes('other.epub')
+        ? new Promise<void>((resolve) => {
+            finishWriting = resolve;
+          })
+        : Promise.resolve()
+    );
+    update({ src: 'file:///books/other.epub' });
+
+    // The page has the same address, so the WebView only loads it if it is
+    // mounted again after the page of the new book is written.
+    await waitFor(() =>
+      expect(writeAsStringAsync).toHaveBeenLastCalledWith(
+        'file:///documents/index.html',
+        expect.stringContaining('other.epub')
+      )
+    );
+    expect(screen.queryByTestId('webview')).toBeNull();
+
+    await act(async () => finishWriting());
+    expect(screen.getByTestId('webview')).toBeTruthy();
+  });
+
   it('opens a valid book after a source that failed', async () => {
     const onDisplayError = jest.fn();
     const { update } = renderReader({

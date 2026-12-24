@@ -19,6 +19,8 @@ import { isFsUri } from './utils/isFsUri';
 import jszip from './jszip';
 import epubjs from './epubjs';
 
+type Template = { src: string; content: string };
+
 export function Reader({
   src,
   width = '100%',
@@ -54,8 +56,11 @@ export function Reader({
 
   const { setIsLoading, isLoading } = useContext(ReaderContext);
   const { injectWebViewVariables } = useInjectWebViewVariables();
-  const [template, setTemplate] = useState<string | null>(null);
-  const [templateUrl, setTemplateUrl] = useState<string | null>(null);
+  const [template, setTemplate] = useState<Template | null>(null);
+  const [savedTemplate, setSavedTemplate] = useState<{
+    uri: string;
+    src: string;
+  } | null>(null);
   const [allowedUris, setAllowedUris] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -114,8 +119,9 @@ export function Reader({
             setAllowedUris(`${src}${jszipFileUri},${epubjsFileUri}`);
           }
           if (sourceType === SourceType.BASE64) {
-            setTemplate(
-              injectWebViewVariables({
+            setTemplate({
+              src,
+              content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
                 type: SourceType.BASE64,
@@ -131,13 +137,14 @@ export function Reader({
                 spread,
                 fullsize,
                 charactersPerLocation,
-              })
-            );
+              }),
+            });
 
             setIsLoading(false);
           } else {
-            setTemplate(
-              injectWebViewVariables({
+            setTemplate({
+              src,
+              content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
                 type: SourceType.BINARY,
@@ -153,8 +160,8 @@ export function Reader({
                 spread,
                 fullsize,
                 charactersPerLocation,
-              })
-            );
+              }),
+            });
 
             setIsLoading(false);
           }
@@ -168,8 +175,9 @@ export function Reader({
           }
 
           if (sourceType === SourceType.OPF || sourceType === SourceType.EPUB) {
-            setTemplate(
-              injectWebViewVariables({
+            setTemplate({
+              src,
+              content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
                 type: sourceType,
@@ -185,8 +193,8 @@ export function Reader({
                 spread,
                 fullsize,
                 charactersPerLocation,
-              })
-            );
+              }),
+            });
 
             setIsLoading(false);
           } else {
@@ -196,8 +204,9 @@ export function Reader({
 
             setAllowedUris(`${bookFileUri},${jszipFileUri},${epubjsFileUri}`);
 
-            setTemplate(
-              injectWebViewVariables({
+            setTemplate({
+              src,
+              content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
                 type: sourceType,
@@ -213,8 +222,8 @@ export function Reader({
                 spread,
                 fullsize,
                 charactersPerLocation,
-              })
-            );
+              }),
+            });
 
             setIsLoading(false);
           }
@@ -245,25 +254,30 @@ export function Reader({
   ]);
 
   useEffect(() => {
-    const saveTemplateFileToDoc = async () => {
-      try {
-        if (template) {
-          const content = template;
+    const saveTemplateFileToDoc = async ({
+      src: bookSrc,
+      content,
+    }: Template) => {
+      const fileUri = `${documentDirectory}/index.html`;
 
-          const fileUri = `${documentDirectory}/index.html`;
-          await writeAsStringRef.current(fileUri, content);
-          setTemplateUrl(fileUri);
-        }
+      try {
+        await writeAsStringRef.current(fileUri, content);
+        setSavedTemplate({ uri: fileUri, src: bookSrc });
       } catch (error) {
         handleLoadError(new Error('failed to write index.html file'));
       }
     };
+
     if (template) {
-      saveTemplateFileToDoc();
+      saveTemplateFileToDoc(template);
     }
   }, [documentDirectory, handleLoadError, template]);
 
-  if (isLoading || loadError || !templateUrl || !allowedUris) {
+  // The page has the same address for every book, so the WebView only loads the
+  // next one if it is unmounted until that page is written.
+  const isPageReady = savedTemplate !== null && savedTemplate.src === src;
+
+  if (isLoading || loadError || !isPageReady || !allowedUris) {
     return renderLoadingFileComponent({
       fileSize,
       downloadProgress,
@@ -273,7 +287,7 @@ export function Reader({
   }
   return (
     <View
-      templateUri={templateUrl}
+      templateUri={savedTemplate.uri}
       allowedUris={allowedUris}
       width={width}
       height={height}
