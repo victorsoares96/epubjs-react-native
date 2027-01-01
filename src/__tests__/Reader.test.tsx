@@ -4,6 +4,7 @@ import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { Reader, ReaderProvider } from '..';
 import type { ReaderProps } from '..';
 
+const { injectJavaScript } = jest.requireMock('react-native-webview');
 const writeAsStringAsync = jest.fn();
 const downloadFile = jest.fn();
 
@@ -129,6 +130,26 @@ describe('Reader', () => {
     expect(onDisplayError).toHaveBeenCalledTimes(1);
     expect(onDisplayError).toHaveBeenCalledWith(reason);
     expect(screen.queryByTestId('webview')).toBeNull();
+  });
+
+  it('only goes to the initial location if it changed while opening', async () => {
+    const { update } = renderReader({ initialLocation: 'chapter-2.xhtml' });
+    await screen.findByTestId('webview');
+    expect(writeAsStringAsync).toHaveBeenLastCalledWith(
+      'file:///documents/index.html',
+      expect.stringContaining('const initialLocation = "chapter-2.xhtml";')
+    );
+
+    sendMessage({ type: 'onReady', totalLocations: 0, progress: 0 });
+    expect(injectJavaScript).not.toHaveBeenCalledWith(
+      expect.stringContaining('rendition.display')
+    );
+
+    update({ initialLocation: 'chapter-3.xhtml' });
+    sendMessage({ type: 'onReady', totalLocations: 0, progress: 0 });
+    expect(injectJavaScript).toHaveBeenCalledWith(
+      expect.stringContaining("rendition.display('chapter-3.xhtml')")
+    );
   });
 
   it('reopens the page when the book changes', async () => {
