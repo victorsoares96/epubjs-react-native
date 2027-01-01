@@ -152,6 +152,77 @@ describe('initialLocation', () => {
   });
 });
 
+describe('scrolled-continuous flow', () => {
+  /** How far the screen is from the start of the book, in pixels. */
+  const readPosition = `(() => {
+    const { container, views } = rendition.manager;
+    const top = container.getBoundingClientRect().top;
+    const view = views.all().find(
+      ({ element }) => element.getBoundingClientRect().bottom > top + 1
+    );
+    const { height } = view.element.getBoundingClientRect();
+
+    return {
+      chapter: view.section.index + 1,
+      // Every chapter of the test book has the same height.
+      position:
+        view.section.index * height +
+        top - view.element.getBoundingClientRect().top,
+    };
+  })()`;
+
+  const openScrolled = async (initialLocation: string) => {
+    const book = save('book.epub', await createEpub({ chapters: 10 }));
+    const reader = await openReader(browser, folder, {
+      book,
+      initialLocation,
+      manager: 'continuous',
+      flow: 'scrolled-continuous',
+    });
+    await reader.waitForMessage('onLocationsReady');
+    const read = () =>
+      reader.page.evaluate(readPosition) as Promise<{
+        chapter: number;
+        position: number;
+      }>;
+
+    return { reader, read, opened: await read() };
+  };
+
+  it('opens a chapter at its start', async () => {
+    const { reader, opened } = await openScrolled('chapter-6.xhtml');
+
+    const offset = await reader.page.evaluate(
+      `rendition.manager.views.find({ index: 5 }).element.getBoundingClientRect().top`
+    );
+    expect(opened.chapter).toBe(6);
+    expect(Math.abs(offset as number)).toBeLessThanOrEqual(1);
+  });
+
+  it.each([
+    ['back', -400],
+    ['forward', 400],
+  ])('scrolls %s without jumping', async (_, distance) => {
+    const { reader, read, opened } = await openScrolled('chapter-6.xhtml');
+    await reader.page.mouse.move(200, 300);
+
+    const moves: number[] = [];
+    let last = opened.position;
+    for (let i = 0; i < 14; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await reader.page.mouse.wheel(0, distance);
+      // eslint-disable-next-line no-await-in-loop
+      await reader.page.waitForTimeout(150);
+      // eslint-disable-next-line no-await-in-loop
+      const { position } = await read();
+      moves.push(Math.round(position - last));
+      last = position;
+    }
+
+    expect(moves).toEqual(moves.map(() => distance));
+  });
+});
+
 describe('locations', () => {
   it('are generated in a book with a single short chapter', async () => {
     const book = save('book.epub', await createEpub({ chapters: 1 }));
