@@ -1,4 +1,10 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Platform } from 'react-native';
 import { LoadingFile } from './utils/LoadingFile';
 import type { ReaderProps } from './types';
@@ -12,6 +18,8 @@ import { SourceType } from './utils/enums/source-type.enum';
 import { isFsUri } from './utils/isFsUri';
 import jszip from './jszip';
 import epubjs from './epubjs';
+
+type Template = { src: string; content: string };
 
 export function Reader({
   src,
@@ -48,13 +56,38 @@ export function Reader({
 
   const { setIsLoading, isLoading } = useContext(ReaderContext);
   const { injectWebViewVariables } = useInjectWebViewVariables();
-  const [template, setTemplate] = useState<string | null>(null);
-  const [templateUrl, setTemplateUrl] = useState<string | null>(null);
+  const [template, setTemplate] = useState<Template | null>(null);
+  const [savedTemplate, setSavedTemplate] = useState<{
+    uri: string;
+    src: string;
+  } | null>(null);
   const [allowedUris, setAllowedUris] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Some file systems return a new function on every render.
+  const writeAsStringRef = useRef(writeAsStringAsync);
+  writeAsStringRef.current = writeAsStringAsync;
+
+  const onDisplayErrorRef = useRef(rest.onDisplayError);
+  onDisplayErrorRef.current = rest.onDisplayError;
+
+  const handleLoadError = useCallback(
+    (error: unknown) => {
+      const reason = error instanceof Error ? error.message : String(error);
+
+      setLoadError(reason);
+      setIsLoading(false);
+      onDisplayErrorRef.current?.(reason);
+    },
+    [setIsLoading]
+  );
 
   useEffect(() => {
+    let isCurrent = true;
+
     (async () => {
       setIsLoading(true);
+      setLoadError(null);
 
       const jszipFileUri = `${documentDirectory}/jszip.min.js`;
       const epubjsFileUri = `${documentDirectory}/epub.min.js`;
@@ -78,7 +111,7 @@ export function Reader({
         const isSrcInFs = isFsUri(src);
 
         if (!sourceType) {
-          throw new Error(`Invalid source type: ${src}`);
+          throw new Error(`Invalid source type: ${src.slice(0, 300)}`);
         }
 
         if (!isExternalSource) {
@@ -86,8 +119,9 @@ export function Reader({
             setAllowedUris(`${src}${jszipFileUri},${epubjsFileUri}`);
           }
           if (sourceType === SourceType.BASE64) {
-            setTemplate(
-              injectWebViewVariables({
+            setTemplate({
+              src,
+              content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
                 type: SourceType.BASE64,
@@ -103,13 +137,14 @@ export function Reader({
                 spread,
                 fullsize,
                 charactersPerLocation,
-              })
-            );
+              }),
+            });
 
             setIsLoading(false);
           } else {
-            setTemplate(
-              injectWebViewVariables({
+            setTemplate({
+              src,
+              content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
                 type: SourceType.BINARY,
@@ -125,8 +160,8 @@ export function Reader({
                 spread,
                 fullsize,
                 charactersPerLocation,
-              })
-            );
+              }),
+            });
 
             setIsLoading(false);
           }
@@ -140,8 +175,9 @@ export function Reader({
           }
 
           if (sourceType === SourceType.OPF || sourceType === SourceType.EPUB) {
-            setTemplate(
-              injectWebViewVariables({
+            setTemplate({
+              src,
+              content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
                 type: sourceType,
@@ -157,8 +193,8 @@ export function Reader({
                 spread,
                 fullsize,
                 charactersPerLocation,
-              })
-            );
+              }),
+            });
 
             setIsLoading(false);
           } else {
@@ -168,8 +204,9 @@ export function Reader({
 
             setAllowedUris(`${bookFileUri},${jszipFileUri},${epubjsFileUri}`);
 
-            setTemplate(
-              injectWebViewVariables({
+            setTemplate({
+              src,
+              content: injectWebViewVariables({
                 jszip: jszipFileUri,
                 epubjs: epubjsFileUri,
                 type: sourceType,
@@ -185,14 +222,21 @@ export function Reader({
                 spread,
                 fullsize,
                 charactersPerLocation,
-              })
-            );
+              }),
+            });
 
             setIsLoading(false);
           }
         }
       }
-    })();
+    })().catch((error) => {
+      // The error of a previous book does not matter anymore.
+      if (isCurrent) handleLoadError(error);
+    });
+
+    return () => {
+      isCurrent = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     allowPopups,
@@ -210,44 +254,40 @@ export function Reader({
   ]);
 
   useEffect(() => {
-    const saveTemplateFileToDoc = async () => {
-      try {
-        if (template) {
-          const content = template;
+    const saveTemplateFileToDoc = async ({
+      src: bookSrc,
+      content,
+    }: Template) => {
+      const fileUri = `${documentDirectory}/index.html`;
 
-          const fileUri = `${documentDirectory}/index.html`;
-          await writeAsStringAsync(fileUri, content);
-          setTemplateUrl(fileUri);
-        }
+      try {
+        await writeAsStringRef.current(fileUri, content);
+        setSavedTemplate({ uri: fileUri, src: bookSrc });
       } catch (error) {
-        throw new Error('Error saving index.html file:');
+        handleLoadError(new Error('failed to write index.html file'));
       }
     };
+
     if (template) {
-      saveTemplateFileToDoc();
+      saveTemplateFileToDoc(template);
     }
-  }, [documentDirectory, template, writeAsStringAsync]);
+  }, [documentDirectory, handleLoadError, template]);
 
-  if (isLoading) {
+  // The page has the same address for every book, so the WebView only loads the
+  // next one if it is unmounted until that page is written.
+  const isPageReady = savedTemplate !== null && savedTemplate.src === src;
+
+  if (isLoading || loadError || !isPageReady || !allowedUris) {
     return renderLoadingFileComponent({
       fileSize,
       downloadProgress,
       downloadSuccess,
-      downloadError,
-    });
-  }
-
-  if (!templateUrl || !allowedUris) {
-    return renderLoadingFileComponent({
-      fileSize,
-      downloadProgress,
-      downloadSuccess,
-      downloadError,
+      downloadError: downloadError || loadError,
     });
   }
   return (
     <View
-      templateUri={templateUrl}
+      templateUri={savedTemplate.uri}
       allowedUris={allowedUris}
       width={width}
       height={height}

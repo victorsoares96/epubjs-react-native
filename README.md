@@ -136,6 +136,7 @@ export default function App() {
 | `height`                     | `number` `string`      | The height of the ePub Rendition. Optional.                  |
 | `fileSystem`                 | `function`    | A function that returns a `FileSystem` object. Required.     |
 | `initialLocation`            | `ePubCfi`     | Can be an ePubCfi or chapter url. Optional.                  |
+| `initialLocations`           | `ePubCfi[]` `string` | Locations received in `onLocationsReady`, so they are not generated again. Optional. |
 | `enableSwipe`                | `boolean`     | Enable swipe actions. Default is `true`.                     |
 | `enableSelection`            | `boolean`     | Enable text selection feature on the book. Default is `true`.|
 | `onSwipeLeft`                | `function`    | Called when swipe left gesture is detected. Optional.        |
@@ -144,13 +145,13 @@ export default function App() {
 | `renderOpeningBookComponent` | `JSX.Element` | Appears when the book is been rendering. Optional.           |
 | `onStarted`                  | `function`    | Called once the book loads is started. Optional.             |
 | `onReady`                    | `function`    | Called once book has been displayed. Optional.               |
-| `onDisplayError`             | `function`    | Called once book has not been displayed. Optional.           |
+| `onDisplayError`             | `function`    | Called when the book could not be loaded or displayed. Optional. |
 | `onRendered`                 | `function`    | Emit that a section has been rendered. Optional.             |
 | `onChangeSection`            | `function`    | Called when section has been change. Optional.               |
 | `onResized`                  | `function`    | Called when occurred a page change. Optional.                |
 | `onLocationChange`           | `function`    | Called when occurred a page change. Optional.                |
 | `onSearch`                   | `function`    | Called once when the book has been searched. Optional.       |
-| `onLocationsReady`           | `function`    | Called once the locations has been generated. Optional.      |
+| `onLocationsReady`           | `function`    | Called once the locations are generated or loaded from `initialLocations`. Optional. |
 | `onSelected`                 | `function`    | Called once a text selection has occurred. Optional.         |
 | `onOrientationChange`        | `function`    | Called when screen orientation change is detected. Optional. |
 | `onPress`                    | `function`    | Called when the book was pressed. Optional.                  |

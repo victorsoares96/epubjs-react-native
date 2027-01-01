@@ -32,6 +32,9 @@ jobs:
       - name: Unit Testing
         run: yarn test:coverage
 
+      - name: Browser Testing
+        run: yarn test:browser
+
   publish:
     name: Publish (dry-run)
     runs-on: ubuntu-latest

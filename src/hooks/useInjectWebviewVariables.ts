@@ -2,6 +2,8 @@ import { useCallback } from 'react';
 import type { Flow, Manager, Spread, Theme, ePubCfi } from '../types';
 import template from '../template';
 import type { SourceType } from '../utils/enums/source-type.enum';
+import { parseLocations } from '../utils/parseLocations';
+import { toScriptValue } from '../utils/toScriptValue';
 
 export function useInjectWebViewVariables() {
   const injectWebViewVariables = useCallback(
@@ -28,7 +30,7 @@ export function useInjectWebViewVariables() {
       book: string;
       theme: Theme;
       enableSelection: boolean;
-      locations?: ePubCfi[];
+      locations?: ePubCfi[] | string;
       allowScriptedContent?: boolean;
       allowPopups?: boolean;
       manager: Manager;
@@ -48,14 +50,18 @@ export function useInjectWebViewVariables() {
           `<script src="${epubjs}"></script>`
         )
         .replace(/const type = window.type;/, `const type = '${type}';`)
-        .replace(/const file = window.book;/, `const file = '${book}';`)
+        .replace(
+          /const file = window.book;/,
+          () => `const file = ${toScriptValue(book)};`
+        )
         .replace(
           /const theme = window.theme;/,
-          `const theme = ${JSON.stringify(theme)};`
+          () => `const theme = ${toScriptValue(theme)};`
         )
         .replace(
           /const initialLocations = window.locations;/,
-          `const initialLocations = ${locations};`
+          () =>
+            `const initialLocations = ${toScriptValue(parseLocations(locations))};`
         )
         .replace(
           /const enableSelection = window.enable_selection;/,

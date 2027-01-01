@@ -9,7 +9,7 @@
     "src/__tests__/**",
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
-    "src/mocks/**",
+    "src/__mocks__/**",
     "plugin"
   ]
 }

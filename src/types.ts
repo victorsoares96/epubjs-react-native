@@ -201,17 +201,17 @@ export interface ReaderProps {
    */
   src: string;
   /**
-   * @param {ePubCfi[]} locations
+   * Locations saved from `onLocationsReady`, so they are not generated again.
+   * Can be the received value or an array.
+   * @param {ePubCfi[] | string} initialLocations
    * @example
    * ```
    * <Reader
-   *  src={{
-   *    locations: ['epubcfi(/6/2...', 'epubcfi(/6/4...']
-   *  }}
+   *  initialLocations={['epubcfi(/6/2...', 'epubcfi(/6/4...']}
    * />
    * ```
    */
-  initialLocations?: ePubCfi[];
+  initialLocations?: ePubCfi[] | string;
   /**
    * Called once the book loads is started
    * @returns {void} void
@@ -230,7 +230,7 @@ export interface ReaderProps {
     progress: number
   ) => void;
   /**
-   * Called once book has not been displayed
+   * Called when the book could not be loaded or displayed
    * @param {string} reason
    * @returns {void} void
    */
@@ -263,7 +263,8 @@ export interface ReaderProps {
    */
   onSearch?: (results: SearchResult[], totalResults: number) => void;
   /**
-   * Called once the locations has been generated
+   * Called once the locations are ready, either generated or loaded from
+   * `initialLocations`
    * @param {string} locations
    * @returns {void} void
    */
