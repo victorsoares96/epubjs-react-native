@@ -313,7 +313,36 @@ export default `
         })
         .catch(reportDisplayError);
 
+      // On iOS, a fast scroll keeps moving by itself and overwrites the position that
+      // epub.js sets when it adds or removes a chapter above, so the page skips
+      // chapters. Hiding the overflow stops that movement before the position is set.
+      function keepPositionOnIosScroll(manager) {
+        if (!CSS.supports('-webkit-touch-callout', 'none')) return;
+
+        ['scrollBy', 'scrollTo'].forEach(function (name) {
+          const scroll = manager[name];
+
+          manager[name] = function (x, y, silent) {
+            const { axis, fullsize } = this.settings;
+            if (!silent || fullsize || axis !== 'vertical') {
+              return scroll.call(this, x, y, silent);
+            }
+
+            const { style } = this.container;
+            const overflowY = style.overflowY;
+
+            // Reading the height applies the style right away.
+            style.overflowY = 'hidden';
+            this.container.offsetHeight;
+            scroll.call(this, x, y, silent);
+            this.container.offsetHeight;
+            style.overflowY = overflowY;
+          };
+        });
+      }
+
       rendition.on('started', () => {
+        keepPositionOnIosScroll(rendition.manager);
         rendition.themes.register({ theme: theme });
         rendition.themes.select('theme');
       });

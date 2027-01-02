@@ -47,7 +47,8 @@ export function createFolder() {
 export async function openReader(
   browser: Browser,
   folder: string,
-  variables: Partial<Variables>
+  variables: Partial<Variables>,
+  { ios = false }: { ios?: boolean } = {}
 ): Promise<OpenedReader> {
   const { injectWebViewVariables } = useInjectWebViewVariables();
 
@@ -84,6 +85,14 @@ export async function openReader(
       };
     }
   `);
+  if (ios) {
+    // The page recognizes iOS by this property, which only exists there.
+    await page.addInitScript(`
+      const supports = CSS.supports.bind(CSS);
+      CSS.supports = (...args) =>
+        args[0] === '-webkit-touch-callout' || supports(...args);
+    `);
+  }
   await page.goto(pathToFileURL(index).href);
 
   const messages = async (type?: string) => {
