@@ -171,14 +171,19 @@ describe('scrolled-continuous flow', () => {
     };
   })()`;
 
-  const openScrolled = async (initialLocation: string) => {
+  const openScrolled = async (initialLocation: string, ios = false) => {
     const book = save('book.epub', await createEpub({ chapters: 10 }));
-    const reader = await openReader(browser, folder, {
-      book,
-      initialLocation,
-      manager: 'continuous',
-      flow: 'scrolled-continuous',
-    });
+    const reader = await openReader(
+      browser,
+      folder,
+      {
+        book,
+        initialLocation,
+        manager: 'continuous',
+        flow: 'scrolled-continuous',
+      },
+      { ios }
+    );
     await reader.waitForMessage('onLocationsReady');
     const read = () =>
       reader.page.evaluate(readPosition) as Promise<{
@@ -199,11 +204,15 @@ describe('scrolled-continuous flow', () => {
     expect(Math.abs(offset as number)).toBeLessThanOrEqual(1);
   });
 
+  // Chrome does not scroll like iOS, so the iOS cases only check that the code
+  // for it keeps the position and lets the page scroll again.
   it.each([
-    ['back', -400],
-    ['forward', 400],
-  ])('scrolls %s without jumping', async (_, distance) => {
-    const { reader, read, opened } = await openScrolled('chapter-6.xhtml');
+    ['back', -400, false],
+    ['forward', 400, false],
+    ['back with the iOS code', -400, true],
+    ['forward with the iOS code', 400, true],
+  ])('scrolls %s without jumping', async (_, distance, ios) => {
+    const { reader, read, opened } = await openScrolled('chapter-6.xhtml', ios);
     await reader.page.mouse.move(200, 300);
 
     const moves: number[] = [];
