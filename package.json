@@ -68,7 +68,7 @@
     "plugins": ["./app.plugin.js"]
   },
   "devDependencies": {
-    "@babel/plugin-transform-private-methods": "7.25.9",
+    "@babel/plugin-transform-private-methods": "7.29.17",
     "@react-native-community/eslint-config": "3.2.0",
     "@testing-library/jest-native": "5.4.3",
     "@testing-library/react-native": "12.9.0",
